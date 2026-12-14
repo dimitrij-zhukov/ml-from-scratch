@@ -41,8 +41,7 @@ Xte, Yte = build_dataset(words[n2:])
 
 class Linear:
     def __init__(self, fan_in, fan_out, bias=True):
-        #self.weights = torch.randn((fan_in, fan_out), generator=g) / fan_in**0.5
-        self.weights = torch.zeros((fan_in, fan_out))
+        self.weights = torch.randn((fan_in, fan_out), generator=g) / fan_in**0.5
         self.bias = torch.zeros(fan_out) if bias else None
 
     def __call__(self, x):
@@ -52,7 +51,6 @@ class Linear:
         return self.out
 
     def parameters(self):
-        print("WEIGHTS + BIAS:", self.weights, self.bias)
         return [self.weights] + ([]if self.bias is None else [self.bias])
 
 class BatchNorm1D:
@@ -84,7 +82,6 @@ class BatchNorm1D:
         return self.out
 
     def parameters(self):
-        #print("GAMMA + BETA:", self.gamma, self.beta)
         return [self.gamma, self.beta]
 
 class Tanh:
