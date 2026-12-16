@@ -104,3 +104,15 @@ class Value:
 
     def __repr__(self):
         return f"Value(data={self.data})"
+
+    def log(self):
+        out = Value(math.log(self.data, math.e), (self, ), 'log')
+        def _backward():
+            self.grad += out.grad * (1 / self.data)
+        out._backward = _backward
+        return out
+
+
+a = Value(4.0); b = a.log(); c = b * a; c.backward()
+
+print(a.grad)
