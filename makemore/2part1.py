@@ -1,6 +1,5 @@
 import torch
 import torch.nn.functional as F
-import matplotlib.pyplot as plt
 
 words = open('names.txt', 'r').read().splitlines()
 chars = sorted(list(set(''.join(words))))
@@ -29,17 +28,20 @@ Y = torch.tensor(Y)
 
 block_size = 3
 dims = 12
-layer_size = 300
+hidden_n = 300
 
 g = torch.Generator().manual_seed(2147483647)
 
 C = torch.randn((len(chars) + 1, dims), generator=g)
-W1 = torch.randn((dims * block_size, layer_size), generator=g)
-b1 = torch.randn((layer_size,), generator=g)
-W2 = torch.randn((layer_size, len(chars) + 1), generator=g)
-b2 = torch.randn((len(chars) + 1, ), generator=g)
+W1 = torch.randn((dims * block_size, hidden_n), generator=g) * 0.2
+#  b1 = torch.randn((hidden_n,), generator=g) * 0.01
+W2 = torch.randn((hidden_n, len(chars) + 1), generator=g) * 0.01
+b2 = torch.randn((len(chars) + 1, ), generator=g) * 0
 
-params = [C, W1, b1, W2, b2]
+bngain = torch.ones((1, hidden_n))
+bnbias = torch.zeros((1, hidden_n))
+
+params = [C, W1, b1, W2, b2, bngain, bnbias]
 
 #counts = logits.exp()
 #prob = counts / counts.sum(1, keepdims=True)
@@ -80,6 +82,9 @@ Xte, Yte = build_dataset(words[n2:])
 #lossi = []
 #stepi = []
 
+bnmean_running = torch.zeros((1, hidden_n))
+bnstd_running = torch.ones((1, hidden_n))
+
 r = range(100000)
 
 for i in r:
@@ -88,7 +93,17 @@ for i in r:
     ix = torch.randint(0, Xtr.shape[0], (batch_size,))
 
     emb = C[Xtr[ix]]
-    h = torch.tanh(emb.view(-1, dims * block_size) @ W1 + b1)
+    embcat = emb.view(-1, dims * block_size)
+    hpreact = embcat @ W1 #+ b1
+    bnmeani = hpreact.mean(0, keepdim=True)
+    bnstdi = hpreact.std(0, keepdim=True)
+    hpreact = bngain * (hpreact - bnmean) / bnstd + bnbias
+
+    with torch.no_grad():
+        bnmean_running = 0.999 * bnmean_running + 0.001 * bnmeani
+        bnstd_running = 0.999 * bnstd_running + 0.001 * bnstdi
+
+    h = torch.tanh(hpreact)
     logits = h @ W2 + b2
     loss = F.cross_entropy(logits, Ytr[ix])
 
@@ -117,6 +132,7 @@ logits = h @ W2 + b2
 loss = F.cross_entropy(logits, Ydev)
 print(loss.item())
 """
+
 
 g = torch.Generator().manual_seed(2147483647 + 10)
 

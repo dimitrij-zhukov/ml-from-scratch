@@ -7,7 +7,6 @@ chars = sorted(list(set(''.join(words))))
 
 stoi = {s:i+1 for i, s in enumerate(chars)}
 stoi['.'] = 0
-
 itos = {i:s for s, i in stoi.items()}
 
 xs, ys = [], []
@@ -31,7 +30,7 @@ xenc = F.one_hot(xs, num_classes=27).float()
 g = torch.Generator().manual_seed(2147483647)
 W = torch.randn((27, 27), generator=g, requires_grad=True)
 
-for _ in range(200):
+for _ in range(10):
     logits = xenc @ W
     counts = logits.exp()
     probs = counts / counts.sum(1, keepdims=True)
@@ -40,7 +39,12 @@ for _ in range(200):
     W.grad = None
     loss.backward()
 
+    print(W.shape)
+    print(W.grad.shape)
+
     W.data += -50 * W.grad
+
+print((xenc @ W)[3, 1])
 
 ws = []
 g = torch.Generator().manual_seed(2147483647)
