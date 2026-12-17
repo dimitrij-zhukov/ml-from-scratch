@@ -24,7 +24,8 @@ n = int(len(data) * 0.9)
 train_data = data[:n]
 val_data = data[n:]
 
-config = GPTConfig(voc_size=65, block_size=8, n_embd=32, n_head=4, n_layer=2, dropout=0.0)
+#config = GPTConfig(voc_size=65, block_size=8, n_embd=32, n_head=4, n_layer=2, dropout=0.0)
+config = GPTConfig(voc_size=len(chars))
 
 def get_batch(split):
   data = train_data if split == 'train' else val_data
