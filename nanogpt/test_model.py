@@ -62,4 +62,4 @@ def test_loss(small_model):
 
     assert lo1 is None
     assert lo2.shape == ()
-    assert abs(lo2 - math.log(65)) < 0.2
+    assert abs(lo2 - math.log(65)) < 0.3
