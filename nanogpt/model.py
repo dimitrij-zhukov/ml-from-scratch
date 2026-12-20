@@ -26,11 +26,16 @@ class Head(nn.Module):
       self.register_buffer('tril', torch.tril(torch.ones(config.block_size, config.block_size)))
       self.dropout = nn.Dropout(config.dropout)
 
+    def score(self, q, k):
+      wei = q @ k.transpose(-2, -1) * k.shape[-1]**-0.5
+      return wei
+
     def forward(self, x):
       B, T, C = x.shape
       k = self.key(x)
       q = self.query(x)
-      wei = q @ k.transpose(-2, -1) * k.shape[-1]**-0.5
+      #wei = q @ k.transpose(-2, -1) * k.shape[-1]**-0.5
+      wei = self.score(q, k)
       wei = wei.masked_fill(self.tril[:T, :T] == 0, float('-inf'))
       wei = F.softmax(wei, dim=-1)
       wei = self.dropout(wei)
@@ -94,6 +99,7 @@ class BGLM(nn.Module):
     x = tok_emb + pos_emb
     x = self.blocks(x)
     x = self.ln_f(x)
+    self.xt = x
     logits = self.lm_head(x)
 
     if targets is None:

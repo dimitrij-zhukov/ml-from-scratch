@@ -1,7 +1,7 @@
 import math
 import pytest
 import torch
-from model import BGLM, GPTConfig
+from model import BGLM, GPTConfig, Head
 
 
 @pytest.fixture
@@ -20,6 +20,20 @@ def small_model():
     model.eval()
     return model
 
+def test_scale():
+    torch.manual_seed(13337)
+    head = Head(GPTConfig(
+                voc_size=65,
+                block_size=8,
+                n_embd=32,
+                n_head=4,
+                n_layer=2,
+                dropout=0.0,
+            ))
+    q = torch.randn((8, 65, 8))
+    k = torch.randn((8, 65, 8))
+    va = (head.score(q, k)).var()
+    assert 0.9 < va < 1.1
 
 def test_parameterzahl():
     model = BGLM(GPTConfig(voc_size=65))
