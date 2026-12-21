@@ -19,6 +19,8 @@ class GPTConfig:
     def head_size(self) -> int:
       return self.n_embd // self.n_head
 
+# Dockerfile test
+
 class CausalSelfAttention(nn.Module):
     def __init__(self, config):
        super().__init__()
