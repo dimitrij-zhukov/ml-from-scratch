@@ -12,19 +12,23 @@ class GPTConfig:
     n_layer: int = 6
     dropout: float = 0.2
 
+    def __post_init__(self):
+      assert self.n_embd % self.n_head == 0
+
     @property
     def head_size(self) -> int:
-       assert self.n_embd % self.n_head == 0
-       return self.n_embd // self.n_head
+      return self.n_embd // self.n_head
 
-class Head(nn.Module):
+class CausalSelfAttention(nn.Module):
     def __init__(self, config):
-      super().__init__()
-      self.key = nn.Linear(config.n_embd, config.head_size, bias=False)
-      self.query = nn.Linear(config.n_embd, config.head_size, bias=False)
-      self.value = nn.Linear(config.n_embd, config.head_size, bias=False)
-      self.register_buffer('tril', torch.tril(torch.ones(config.block_size, config.block_size)))
-      self.dropout = nn.Dropout(config.dropout)
+       super().__init__()
+       self.query = nn.Linear(config.n_embd, config.n_embd, bias=False)
+       self.key = nn.Linear(config.n_embd, config.n_embd, bias=False)
+       self.value = nn.Linear(config.n_embd, config.n_embd, bias=False)
+       self.nhead = config.n_head
+       self.proj = nn.Linear(config.n_embd, config.n_embd)
+       self.register_buffer('tril', torch.tril(torch.ones(config.block_size, config.block_size)))
+       self.dropout = nn.Dropout(config.dropout)
 
     def score(self, q, k):
       wei = q @ k.transpose(-2, -1) * k.shape[-1]**-0.5
@@ -32,27 +36,23 @@ class Head(nn.Module):
 
     def forward(self, x):
       B, T, C = x.shape
-      k = self.key(x)
       q = self.query(x)
-      #wei = q @ k.transpose(-2, -1) * k.shape[-1]**-0.5
+      k = self.key(x)
+      q = q.view(B, T, self.nhead, -1)
+      k = k.view(B, T, self.nhead, -1)
+      q = q.transpose(1, 2)
+      k = k.transpose(1, 2)
       wei = self.score(q, k)
       wei = wei.masked_fill(self.tril[:T, :T] == 0, float('-inf'))
       wei = F.softmax(wei, dim=-1)
       wei = self.dropout(wei)
       v = self.value(x)
+      v = v.view(B, T, self.nhead, -1)
+      v = v.transpose(1, 2)
       out = wei @ v
-      return out
-
-class MHA(nn.Module):
-    def __init__(self, config):
-       super().__init__()
-       self.heads = nn.ModuleList([Head(config) for _ in range(config.n_head)])
-       self.proj = nn.Linear(config.n_embd, config.n_embd)
-       self.dropout = nn.Dropout(config.dropout)
-
-    def forward(self, x):
-       out = torch.cat([h(x) for h in self.heads], dim=-1)
-       return self.dropout(self.proj(out))
+      out = out.transpose(1, 2)
+      out = torch.reshape(out, (B, T, -1))
+      return self.dropout(self.proj(out))
 
 class FeedForward(nn.Module):
     def __init__(self, config):
@@ -70,7 +70,7 @@ class FeedForward(nn.Module):
 class Block(nn.Module):
     def __init__(self, config):
       super().__init__()
-      self.sa = MHA(config)
+      self.sa = CausalSelfAttention(config)
       self.ffwd = FeedForward(config)
       self.ln1 = nn.LayerNorm(config.n_embd)
       self.ln2 = nn.LayerNorm(config.n_embd)
@@ -99,7 +99,6 @@ class BGLM(nn.Module):
     x = tok_emb + pos_emb
     x = self.blocks(x)
     x = self.ln_f(x)
-    self.xt = x
     logits = self.lm_head(x)
 
     if targets is None:

@@ -1,7 +1,7 @@
 import math
 import pytest
 import torch
-from model import BGLM, GPTConfig, Head
+from model import BGLM, GPTConfig, CausalSelfAttention
 
 
 @pytest.fixture
@@ -22,7 +22,7 @@ def small_model():
 
 def test_scale():
     torch.manual_seed(13337)
-    head = Head(GPTConfig(
+    csa = CausalSelfAttention(GPTConfig(
                 voc_size=65,
                 block_size=8,
                 n_embd=32,
@@ -30,16 +30,36 @@ def test_scale():
                 n_layer=2,
                 dropout=0.0,
             ))
-    q = torch.randn((8, 65, 8))
-    k = torch.randn((8, 65, 8))
-    va = (head.score(q, k)).var()
+    q = torch.randn((8, 4, 65, 8))
+    k = torch.randn((8, 4, 65, 8))
+    wei = csa.score(q, k)
+    va = (wei).var()
     assert 0.9 < va < 1.1
+
+def test_dead_layer():
+    torch.manual_seed(13337)
+    x = torch.randint(0, 65, (2, 8))
+    y = torch.randint(0, 65, (2, 8))
+    model = BGLM(GPTConfig(
+                voc_size=65,
+                block_size=8,
+                n_embd=32,
+                n_head=4,
+                n_layer=2,
+                dropout=0.0,
+            ))
+    _, loss = model(x, y)
+    loss.backward()
+    fails = []
+    for name, p in model.named_parameters():
+        if p.grad is None:
+            fails.append(name)
+    assert fails == []
 
 def test_parameterzahl():
     model = BGLM(GPTConfig(voc_size=65))
     n = sum(p.numel() for p in model.parameters())
     assert n == 10_788_929
-
 
 def test_maske(small_model):
     torch.manual_seed(13337)
