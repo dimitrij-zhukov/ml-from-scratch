@@ -51,7 +51,7 @@ def estimate_loss():
     model.train()
     return out
 
-
+torch.manual_seed(13337)
 model = BGLM(config)
 
 m = model.to(device)
@@ -60,7 +60,7 @@ print(sum(p.numel() for p in m.parameters()))
 optimizer = torch.optim.AdamW(m.parameters(), lr)
 
 for iter in range(max_iters):
-    if iter % eval_interval == 0:
+    if (iter+1) % eval_interval == 0:
        losses = estimate_loss()
        print(f"step {iter}: train loss {losses['train']:.4f}, val loss {losses['eval']:.4f}")
 
